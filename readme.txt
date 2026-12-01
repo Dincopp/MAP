@@ -76,3 +76,10 @@ Deoarece aplicația suportă și repository-uri în memorie și în fișiere (ca
 logica de ștergere în cascadă din Service garantează consistența datelor indiferent de RepositoryType-ul configurat.
 În plus, am păstrat și ON DELETE CASCADE la nivelul bazei de date
 PostgreSQL ca măsură suplimentară de integritate referențială în cazul modificărilor directe în DB.
+
+
+event.getData() instanceof CererePrietenie → reîncarci doar requestsTable
+◦
+event.getData() instanceof Friendship → reîncarci doar friendsTable
+◦
+event.getData() instanceof Utilizator → reîncarci usersTable + restul
