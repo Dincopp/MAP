@@ -45,8 +45,6 @@ import java.util.stream.StreamSupport;
  */
 public class SocialNetworkController implements Observer<EntityChangeEvent<?>> {
 
-    private static final int DEFAULT_PAGE_SIZE = 5;
-
     @FXML
     private TableView<Utilizator> usersTable;
 
@@ -134,12 +132,12 @@ public class SocialNetworkController implements Observer<EntityChangeEvent<?>> {
     private final ObservableList<Utilizator> usersModel = FXCollections.observableArrayList();
     private final ObservableList<Utilizator> friendsModel = FXCollections.observableArrayList();
     private final ObservableList<CererePrietenie> requestsModel = FXCollections.observableArrayList();
-    private final ObservableList<Utilizator> allUsersModel = FXCollections.observableArrayList();
+    private final ObservableList<Utilizator> availableTargetsModel = FXCollections.observableArrayList();
 
     private NetworkService networkService;
     private CererePrietenieService cerereService;
 
-    private int pageSize = DEFAULT_PAGE_SIZE;
+    private int pageSize;
     private int usersPageNumber = 0;
     private int usersTotalPages = 0;
     private int friendsPageNumber = 0;
@@ -193,7 +191,7 @@ public class SocialNetworkController implements Observer<EntityChangeEvent<?>> {
                 new SimpleStringProperty(cellData.getValue().getFormattedDate()));
         requestsTable.setItems(requestsModel);
 
-        targetUserBox.setItems(allUsersModel);
+        targetUserBox.setItems(availableTargetsModel);
         targetUserBox.setConverter(new StringConverter<>() {
             @Override
             public String toString(Utilizator u) {
@@ -212,6 +210,7 @@ public class SocialNetworkController implements Observer<EntityChangeEvent<?>> {
         BooleanBinding noUserSelected = usersTable.getSelectionModel().selectedItemProperty().isNull();
         updateUserButton.disableProperty().bind(noUserSelected);
         deleteUserButton.disableProperty().bind(noUserSelected);
+        targetUserBox.disableProperty().bind(noUserSelected);
         sendRequestButton.disableProperty().bind(noUserSelected.or(targetUserBox.valueProperty().isNull()));
 
         BooleanBinding noFriendSelected = friendsTable.getSelectionModel().selectedItemProperty().isNull();
@@ -236,19 +235,20 @@ public class SocialNetworkController implements Observer<EntityChangeEvent<?>> {
     }
 
     /**
-     * Injects the application services and page size via setter, registers this controller as an observer,
-     * and performs the initial data load.
+     * Injects the application services and page size (read strictly from {@code config.properties}) via setter,
+     * registers this controller as an observer, and performs the initial data load.
      *
      * @param networkService the service managing users and friendships
      * @param cerereService  the service managing friend requests
-     * @param pageSize       the number of items per page
+     * @param pageSize       the number of items per page configured in {@code config.properties}
      */
     public void setServices(NetworkService networkService, CererePrietenieService cerereService, int pageSize) {
+        if (pageSize <= 0) {
+            throw new IllegalArgumentException("Page size must be > 0 (configured in config.properties)!");
+        }
         this.networkService = networkService;
         this.cerereService = cerereService;
-        if (pageSize > 0) {
-            this.pageSize = pageSize;
-        }
+        this.pageSize = pageSize;
 
         this.networkService.addObserver(this);
         this.cerereService.addObserver(this::update);
@@ -272,7 +272,6 @@ public class SocialNetworkController implements Observer<EntityChangeEvent<?>> {
      */
     private void reloadAll() {
         try {
-            loadAllUsersForSelector();
             loadUsersPage();
             refreshCurrentUserPanels();
         } catch (ValidationException | RepositoryException | ServiceException | IllegalArgumentException e) {
@@ -281,19 +280,28 @@ public class SocialNetworkController implements Observer<EntityChangeEvent<?>> {
     }
 
     /**
-     * Populates the target user selector combo box with all users in the network.
+     * Loads only the users eligible to receive a friend request from the currently selected user
+     * (excluding the user themselves, existing friends, and users with an active {@code PENDING} request).
      */
-    private void loadAllUsersForSelector() {
+    private void loadAvailableTargets() {
+        if (selectedUserId == null) {
+            availableTargetsModel.clear();
+            targetUserBox.setValue(null);
+            return;
+        }
+
         Utilizator previousTarget = targetUserBox.getValue();
-        List<Utilizator> allUsers = StreamSupport.stream(networkService.getAllUsers().spliterator(), false)
-                .collect(Collectors.toList());
-        allUsersModel.setAll(allUsers);
+        List<Utilizator> availableUsers = cerereService.getAvailableTargetUsers(selectedUserId);
+        availableTargetsModel.setAll(availableUsers);
+
+        Utilizator restoredTarget = null;
         if (previousTarget != null && previousTarget.getId() != null) {
-            allUsers.stream()
+            restoredTarget = availableUsers.stream()
                     .filter(u -> Objects.equals(u.getId(), previousTarget.getId()))
                     .findFirst()
-                    .ifPresent(targetUserBox::setValue);
+                    .orElse(null);
         }
+        targetUserBox.setValue(restoredTarget);
     }
 
     /**
@@ -331,7 +339,8 @@ public class SocialNetworkController implements Observer<EntityChangeEvent<?>> {
     }
 
     /**
-     * Refreshes the friends table (paginated) and received friend requests table for the currently selected user.
+     * Refreshes the friends table (paginated), available friend request targets, and received friend requests table
+     * for the currently selected user.
      */
     private void refreshCurrentUserPanels() {
         if (selectedUserId == null) {
@@ -351,6 +360,7 @@ public class SocialNetworkController implements Observer<EntityChangeEvent<?>> {
                 + " (ID: " + current.getId() + ")");
 
         loadFriendsPage();
+        loadAvailableTargets();
         loadRequests();
     }
 
@@ -360,6 +370,8 @@ public class SocialNetworkController implements Observer<EntityChangeEvent<?>> {
     private void setNoCurrentUserState() {
         currentUserLabel.setText("Utilizator curent: selectați un utilizator din tabel");
         friendsModel.clear();
+        availableTargetsModel.clear();
+        targetUserBox.setValue(null);
         requestsModel.clear();
         friendsPageNumber = 0;
         friendsTotalPages = 0;

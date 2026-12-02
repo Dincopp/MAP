@@ -26,8 +26,6 @@ import java.util.function.Function;
  * to eliminate imperative switch statements.
  */
 public class RepositoryFactory {
-    private static final int DEFAULT_PAGE_SIZE = 5;
-
     private final Properties properties = new Properties();
     private final Map<RepositoryType, Function<Validator<Utilizator>, Repository<Long, Utilizator>>> userRepoCreators = new EnumMap<>(RepositoryType.class);
     private final Map<RepositoryType, Function<Validator<Friendship>, Repository<Tuple<Long, Long>, Friendship>>> friendshipRepoCreators = new EnumMap<>(RepositoryType.class);
@@ -175,20 +173,24 @@ public class RepositoryFactory {
     }
 
     /**
-     * Reads the configured page size from {@code config.properties}.
+     * Reads the configured page size strictly from {@code config.properties}.
      *
-     * @return the configured page size, or {@code 5} if missing or invalid
+     * @return the configured positive page size
+     * @throws RepositoryException if {@code PAGE_SIZE} is missing, empty, not an integer, or {@code <= 0}
      */
     public int getPageSize() {
         String raw = properties.getProperty("PAGE_SIZE");
         if (raw == null || raw.trim().isEmpty()) {
-            return DEFAULT_PAGE_SIZE;
+            throw new RepositoryException("Property PAGE_SIZE is missing or empty in config.properties!");
         }
         try {
             int parsed = Integer.parseInt(raw.trim());
-            return parsed > 0 ? parsed : DEFAULT_PAGE_SIZE;
+            if (parsed <= 0) {
+                throw new RepositoryException("Property PAGE_SIZE must be > 0 in config.properties, got: " + parsed);
+            }
+            return parsed;
         } catch (NumberFormatException e) {
-            return DEFAULT_PAGE_SIZE;
+            throw new RepositoryException("Invalid PAGE_SIZE in config.properties: " + raw, e);
         }
     }
 }

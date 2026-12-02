@@ -6,6 +6,7 @@ import SocialNetwork.domain.Friendship;
 import SocialNetwork.domain.Tuple;
 import SocialNetwork.domain.Utilizator;
 import SocialNetwork.repository.Repository;
+import SocialNetwork.repository.RepositoryFactory;
 import SocialNetwork.repository.memory.FriendshipRepository;
 import SocialNetwork.repository.memory.InMemoryRepository;
 import SocialNetwork.service.CererePrietenieService;
@@ -115,5 +116,46 @@ public class FriendRequestTest {
         assertEquals("Elena", updated.getFirstName());
         assertEquals("Elena", networkService.findUser(u1.getId()).orElseThrow().getFirstName());
         assertEquals(1, events.get());
+    }
+
+    @Test
+    void testAvailableTargetUsersExcludesSelfFriendsAndPending() {
+        // Initially excludes self (u1)
+        List<Long> initialIds = cerereService.getAvailableTargetUsers(u1.getId()).stream()
+                .map(Utilizator::getId)
+                .toList();
+        assertEquals(List.of(u2.getId(), u3.getId()), initialIds);
+
+        // Sending PENDING request u1 -> u2 excludes u2 for u1 and u1 for u2
+        CererePrietenie req = cerereService.sendRequest(u1.getId(), u2.getId());
+        assertEquals(List.of(u3.getId()), cerereService.getAvailableTargetUsers(u1.getId()).stream()
+                .map(Utilizator::getId)
+                .toList());
+        assertEquals(List.of(u3.getId()), cerereService.getAvailableTargetUsers(u2.getId()).stream()
+                .map(Utilizator::getId)
+                .toList());
+
+        // Rejecting makes u2 available again
+        cerereService.rejectRequest(req.getId(), u2.getId());
+        assertEquals(List.of(u2.getId(), u3.getId()), cerereService.getAvailableTargetUsers(u1.getId()).stream()
+                .map(Utilizator::getId)
+                .toList());
+
+        // Becoming friends excludes u2; removing friendship makes u2 available again
+        networkService.addFriendship(u1.getId(), u2.getId());
+        assertEquals(List.of(u3.getId()), cerereService.getAvailableTargetUsers(u1.getId()).stream()
+                .map(Utilizator::getId)
+                .toList());
+
+        networkService.removeFriendship(u1.getId(), u2.getId());
+        assertEquals(List.of(u2.getId(), u3.getId()), cerereService.getAvailableTargetUsers(u1.getId()).stream()
+                .map(Utilizator::getId)
+                .toList());
+    }
+
+    @Test
+    void testPageSizeStrictlyLoadedFromConfig() {
+        RepositoryFactory factory = new RepositoryFactory();
+        assertTrue(factory.getPageSize() > 0);
     }
 }

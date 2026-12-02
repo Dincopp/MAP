@@ -12,8 +12,10 @@ import SocialNetwork.utils.observer.Observer;
 
 import java.time.LocalDateTime;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
@@ -211,6 +213,35 @@ public class CererePrietenieService implements Observable<EntityChangeEvent<Cere
                 .sorted(Comparator
                         .comparing((CererePrietenie r) -> r.getStatus() != FriendRequestStatus.PENDING)
                         .thenComparing(CererePrietenie::getDate, Comparator.reverseOrder()))
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Returns all users to whom {@code userId} can currently send a friend request,
+     * excluding the user themselves, existing friends, and users with an active {@code PENDING}
+     * request in either direction.
+     *
+     * @param userId the sender user ID
+     * @return a list of available target {@link Utilizator} entities
+     * @throws IllegalArgumentException if {@code userId} is {@code null}
+     */
+    public List<Utilizator> getAvailableTargetUsers(Long userId) {
+        if (userId == null) {
+            throw new IllegalArgumentException("User ID cannot be null!");
+        }
+
+        Set<Long> friendIds = new HashSet<>(networkService.getFriendIds(userId));
+        Set<Long> pendingUserIds = StreamSupport.stream(requestRepo.findAll().spliterator(), false)
+                .filter(r -> r.getStatus() == FriendRequestStatus.PENDING)
+                .filter(r -> userId.equals(r.getFrom()) || userId.equals(r.getTo()))
+                .map(r -> userId.equals(r.getFrom()) ? r.getTo() : r.getFrom())
+                .collect(Collectors.toSet());
+
+        return StreamSupport.stream(userRepo.findAll().spliterator(), false)
+                .filter(u -> u.getId() != null)
+                .filter(u -> !userId.equals(u.getId()))
+                .filter(u -> !friendIds.contains(u.getId()))
+                .filter(u -> !pendingUserIds.contains(u.getId()))
                 .collect(Collectors.toList());
     }
 
