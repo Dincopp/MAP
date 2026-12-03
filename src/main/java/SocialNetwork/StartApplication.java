@@ -11,6 +11,7 @@ import SocialNetwork.repository.RepositoryException;
 import SocialNetwork.repository.RepositoryFactory;
 import SocialNetwork.service.CererePrietenieService;
 import SocialNetwork.service.NetworkService;
+import SocialNetwork.service.RaportService;
 import SocialNetwork.validation.CererePrietenieValidator;
 import SocialNetwork.validation.FriendshipValidator;
 import SocialNetwork.validation.UtilizatorValidator;
@@ -56,6 +57,7 @@ public class StartApplication extends Application {
 
             NetworkService networkService = new NetworkService(userRepo, friendshipRepo);
             CererePrietenieService cerereService = new CererePrietenieService(requestRepo, userRepo, networkService);
+            RaportService raportService = new RaportService(userRepo, friendshipRepo, requestRepo);
 
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/SocialNetwork/main-view.fxml"));
             Scene scene = new Scene(loader.load());
@@ -65,7 +67,7 @@ public class StartApplication extends Application {
             }
 
             SocialNetworkController controller = loader.getController();
-            controller.setServices(networkService, cerereService, factory.getPageSize());
+            controller.setServices(networkService, cerereService, raportService, factory.getPageSize());
 
             primaryStage.setTitle("Rețea de Socializare");
             primaryStage.setScene(scene);

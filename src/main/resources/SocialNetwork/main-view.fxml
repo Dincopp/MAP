@@ -22,6 +22,7 @@
             </padding>
             <Label styleClass="app-title" text="Rețea de Socializare"/>
             <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="openReportsButton" onAction="#handleOpenReports" styleClass="primary-button" text="Rapoarte"/>
             <Label fx:id="currentUserLabel" styleClass="current-user-badge"
                    text="Utilizator curent: selectați un utilizator din tabel"/>
         </HBox>

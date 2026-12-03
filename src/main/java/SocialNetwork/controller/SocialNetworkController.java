@@ -7,6 +7,7 @@ import SocialNetwork.repository.RepositoryException;
 import SocialNetwork.repository.util.Page;
 import SocialNetwork.service.CererePrietenieService;
 import SocialNetwork.service.NetworkService;
+import SocialNetwork.service.RaportService;
 import SocialNetwork.service.ServiceException;
 import SocialNetwork.utils.events.EntityChangeEvent;
 import SocialNetwork.utils.observer.Observer;
@@ -27,6 +28,7 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.AnchorPane;
+import javafx.scene.layout.BorderPane;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.util.StringConverter;
@@ -136,6 +138,7 @@ public class SocialNetworkController implements Observer<EntityChangeEvent<?>> {
 
     private NetworkService networkService;
     private CererePrietenieService cerereService;
+    private RaportService raportService;
 
     private int pageSize;
     private int usersPageNumber = 0;
@@ -240,14 +243,19 @@ public class SocialNetworkController implements Observer<EntityChangeEvent<?>> {
      *
      * @param networkService the service managing users and friendships
      * @param cerereService  the service managing friend requests
+     * @param raportService  the service generating analytical reports
      * @param pageSize       the number of items per page configured in {@code config.properties}
      */
-    public void setServices(NetworkService networkService, CererePrietenieService cerereService, int pageSize) {
+    public void setServices(NetworkService networkService,
+                            CererePrietenieService cerereService,
+                            RaportService raportService,
+                            int pageSize) {
         if (pageSize <= 0) {
             throw new IllegalArgumentException("Page size must be > 0 (configured in config.properties)!");
         }
         this.networkService = networkService;
         this.cerereService = cerereService;
+        this.raportService = raportService;
         this.pageSize = pageSize;
 
         this.networkService.addObserver(this);
@@ -448,6 +456,45 @@ public class SocialNetworkController implements Observer<EntityChangeEvent<?>> {
         return networkService.findUser(userId)
                 .map(u -> u.getFirstName() + " " + u.getLastName() + " (ID: " + u.getId() + ")")
                 .orElse("ID: " + userId);
+    }
+
+    /**
+     * Opens the modal Reports window with tabs for R1–R4, passing the currently selected user (if any).
+     */
+    @FXML
+    private void handleOpenReports() {
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/SocialNetwork/reports-view.fxml"));
+            BorderPane root = loader.load();
+
+            Stage dialogStage = new Stage();
+            dialogStage.setTitle("Rapoarte Rețea de Socializare");
+            dialogStage.initModality(Modality.WINDOW_MODAL);
+            Stage owner = getStage();
+            if (owner != null) {
+                dialogStage.initOwner(owner);
+            }
+
+            Scene scene = new Scene(root);
+            var cssUrl = getClass().getResource("/SocialNetwork/style.css");
+            if (cssUrl != null) {
+                scene.getStylesheets().add(cssUrl.toExternalForm());
+            }
+            dialogStage.setScene(scene);
+            dialogStage.setMinWidth(860);
+            dialogStage.setMinHeight(560);
+
+            Utilizator currentUser = selectedUserId != null
+                    ? networkService.findUser(selectedUserId).orElse(null)
+                    : null;
+
+            ReportsController controller = loader.getController();
+            controller.setService(raportService, dialogStage, currentUser);
+
+            dialogStage.showAndWait();
+        } catch (IOException | RepositoryException e) {
+            MessageAlert.showErrorMessage(getStage(), "Nu s-a putut deschide fereastra de rapoarte: " + e.getMessage());
+        }
     }
 
     /**
