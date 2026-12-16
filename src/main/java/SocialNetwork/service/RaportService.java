@@ -11,6 +11,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.YearMonth;
+import java.time.chrono.ChronoLocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
@@ -177,15 +178,15 @@ public class RaportService {
         LocalDateTime end = toDate.atTime(LocalTime.MAX);
 
         Stream<ActivityRecord> friendshipActivities = StreamSupport.stream(friendshipRepo.findAll().spliterator(), false)
-                .filter(f -> userId.equals(f.getIdUser1()) || userId.equals(f.getIdUser2()))
-                .filter(f -> f.getDate() != null && !f.getDate().isBefore(start) && !f.getDate().isAfter(end))
+                .filter(f->userId.equals(f.getIdUser1())||userId.equals(f.getIdUser2()))
+                .filter(f->f.getDate()!=null && !f.getDate().isBefore(start) && !f.getDate().isAfter(end))
                 .map(f -> {
                     Long otherId = userId.equals(f.getIdUser1()) ? f.getIdUser2() : f.getIdUser1();
                     return new ActivityRecord(
                             f.getDate(),
                             ActivityType.FRIENDSHIP_CREATED,
                             usersById.get(otherId),
-                            "Activă"
+                            "Activa"
                     );
                 });
 

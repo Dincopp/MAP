@@ -215,30 +215,31 @@ public class ReportsController {
     @FXML
     private void handleGenerateHistory() {
         if (currentUser == null) {
-            MessageAlert.showErrorMessage(getStage(), "Selectați un utilizator curent din tabelul principal!");
+            MessageAlert.showErrorMessage(getStage(),"Selectati un utilizator curent din tabelul principal!");
             return;
         }
 
         LocalDate fromDate = fromDatePicker.getValue();
         LocalDate toDate = toDatePicker.getValue();
+
         if (fromDate == null || toDate == null) {
             MessageAlert.showErrorMessage(getStage(), "Selectați ambele date (De la și Până la)!");
             return;
         }
         if (fromDate.isAfter(toDate)) {
-            MessageAlert.showErrorMessage(getStage(), "Perioadă invalidă: data de început este după data de sfârșit!");
+            MessageAlert.showErrorMessage(getStage(), "Perioada invalida: data de inceput este dupa data de sfarsit!");
             return;
         }
 
         try {
-            List<ActivityRecord> items = raportService.getActivityHistory(currentUser.getId(), fromDate, toDate);
+            List<ActivityRecord> items = raportService.getActivityHistory(currentUser.getId(),fromDate,toDate);
             historyModel.setAll(items);
             if (items.isEmpty()) {
                 MessageAlert.showMessage(
                         getStage(),
                         Alert.AlertType.INFORMATION,
                         "Raport gol",
-                        "Nu există prietenii sau cereri de prietenie în perioada selectată."
+                        "Nu exista prietenii sau cereri de prietenie în perioada selectata."
                 );
             }
         } catch (IllegalArgumentException | RepositoryException | ServiceException e) {
